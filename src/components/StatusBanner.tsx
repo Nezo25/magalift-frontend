@@ -1,6 +1,11 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, OctagonAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  OctagonAlert,
+  UtensilsCrossed,
+} from "lucide-react";
 import type { StatusOperador } from "@/types/magalift";
 
 interface StatusBannerProps {
@@ -52,45 +57,62 @@ export function StatusBanner({
   }
 
   const isBanheiro = statusAtual === "BANHEIRO";
+  const isAlmoco = statusAtual === "ALMOCO";
+
+  const containerClass = isAlmoco
+    ? "border-orange-500 bg-orange-50"
+    : isBanheiro
+      ? "border-[#F59E0B] bg-[#FFFBEB]"
+      : "border-[#EF4444] bg-[#FEF2F2]";
+
+  const iconBgClass = isAlmoco
+    ? "bg-orange-500"
+    : isBanheiro
+      ? "bg-[#F59E0B]"
+      : "bg-[#EF4444]";
+
+  const titleClass = isAlmoco
+    ? "text-orange-950"
+    : isBanheiro
+      ? "text-amber-950"
+      : "text-red-950";
+
+  const subtitleClass = isAlmoco
+    ? "text-orange-800"
+    : isBanheiro
+      ? "text-amber-800"
+      : "text-red-800";
+
+  const titulo = isAlmoco
+    ? "Empilhadeira em PAUSA DE ALMOÇO — Aguarde o retorno"
+    : isBanheiro
+      ? "Empilhadeira em PAUSA (Banheiro) — Aguarde o retorno"
+      : "Empilhadeira OFFLINE — Novos pedidos bloqueados";
 
   return (
     <section
       role="alert"
       aria-live="assertive"
-      className={`flex items-center gap-4 rounded-2xl border-2 p-4 shadow-sm sm:p-5 ${
-        isBanheiro
-          ? "border-[#F59E0B] bg-[#FFFBEB]"
-          : "border-[#EF4444] bg-[#FEF2F2]"
-      }`}
+      className={`flex items-center gap-4 rounded-2xl border-2 p-4 shadow-sm sm:p-5 ${containerClass}`}
     >
       <div
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white ${
-          isBanheiro ? "bg-[#F59E0B]" : "bg-[#EF4444]"
-        }`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white ${iconBgClass}`}
       >
-        {isBanheiro ? (
+        {isAlmoco ? (
+          <UtensilsCrossed className="h-7 w-7" aria-hidden="true" />
+        ) : isBanheiro ? (
           <AlertTriangle className="h-7 w-7" aria-hidden="true" />
         ) : (
           <OctagonAlert className="h-7 w-7" aria-hidden="true" />
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p
-          className={`text-base font-extrabold leading-tight sm:text-lg ${
-            isBanheiro ? "text-amber-950" : "text-red-950"
-          }`}
-        >
-          {isBanheiro
-            ? "Empilhadeira em PAUSA (Banheiro) — Aguarde o retorno"
-            : "Empilhadeira OFFLINE — Novos pedidos bloqueados"}
+        <p className={`text-base font-extrabold leading-tight sm:text-lg ${titleClass}`}>
+          {titulo}
         </p>
-        <p
-          className={`mt-0.5 text-sm font-semibold ${
-            isBanheiro ? "text-amber-800" : "text-red-800"
-          }`}
-        >
+        <p className={`mt-0.5 text-sm font-semibold ${subtitleClass}`}>
           {motivoBloqueio ||
-            "Empilhadeira em PAUSA (Banheiro) ou OFFLINE — Aguarde o retorno para solicitar caixas."}
+            "Empilhadeira em pausa ou OFFLINE — Aguarde o retorno para solicitar caixas."}
         </p>
       </div>
     </section>

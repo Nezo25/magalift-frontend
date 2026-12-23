@@ -1,6 +1,6 @@
 export type Role = "MOVIMENTADOR" | "OPERADOR_EMPILHADEIRA";
 
-export type StatusOperador = "ONLINE" | "BANHEIRO" | "OFFLINE";
+export type StatusOperador = "ONLINE" | "BANHEIRO" | "ALMOCO" | "OFFLINE";
 
 export type AndarMezanino = "ANDAR_1" | "ANDAR_2" | "ANDAR_3" | "ANDAR_4";
 
@@ -65,6 +65,7 @@ export interface StatusGeralOperadoresResponse {
   motivoBloqueio: string | null;
   operadoresOnline: number;
   operadoresEmBanheiro: number;
+  operadoresEmAlmoco: number;
   operadoresOffline: number;
   operadores: OperadorStatusResponse[];
 }

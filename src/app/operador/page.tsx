@@ -11,6 +11,7 @@ import {
   PowerOff,
   Radio,
   RefreshCw,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { HeaderOperacional } from "@/components/HeaderOperacional";
@@ -40,6 +41,10 @@ function isCampoDigitavel(target: EventTarget | null): boolean {
   }
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+}
+
+function formatarStatusLabel(status: StatusOperador): string {
+  return status === "ALMOCO" ? "ALMOÇO" : status;
 }
 
 export default function OperadorPage() {
@@ -81,7 +86,6 @@ export default function OperadorPage() {
     return () => window.clearTimeout(timer);
   }, [novoPedidoDestaque]);
 
-  // Mantém o índice selecionado sempre dentro do tamanho atual da fila
   useEffect(() => {
     if (solicitacoes.length === 0) {
       setIndiceSelecionado(0);
@@ -92,7 +96,6 @@ export default function OperadorPage() {
     }
   }, [solicitacoes.length, indiceSelecionado]);
 
-  // Rola suavemente até o card selecionado ao navegar pelas setinhas no coletor
   useEffect(() => {
     const item = solicitacoes[indiceSelecionado];
     if (!item) return;
@@ -185,9 +188,12 @@ export default function OperadorPage() {
       if (novoStatus === meuStatus || alterandoStatus !== null) {
         return;
       }
-      if (meuStatus === "OFFLINE" && novoStatus === "BANHEIRO") {
+      if (
+        meuStatus === "OFFLINE" &&
+        (novoStatus === "BANHEIRO" || novoStatus === "ALMOCO")
+      ) {
         setAlertaErro(
-          "Fique ONLINE [1] antes de entrar em pausa (BANHEIRO)."
+          `Fique ONLINE [1] antes de entrar em pausa (${formatarStatusLabel(novoStatus)}).`
         );
         return;
       }
@@ -202,7 +208,7 @@ export default function OperadorPage() {
         });
         setMeuStatus(atualizado.statusAtual);
         setFeedbackSucesso(
-          `Seu status operacional foi alterado para ${atualizado.statusAtual}.`
+          `Seu status operacional foi alterado para ${formatarStatusLabel(atualizado.statusAtual)}.`
         );
       } catch (err) {
         if (err instanceof ApiError) {
@@ -312,6 +318,11 @@ export default function OperadorPage() {
         return;
       }
       if (event.key === "3" || event.key === "F3") {
+        event.preventDefault();
+        void handleAlterarStatus("ALMOCO");
+        return;
+      }
+      if (event.key === "4" || event.key === "F4") {
         event.preventDefault();
         void handleAlterarStatus("OFFLINE");
         return;
@@ -439,7 +450,7 @@ export default function OperadorPage() {
           </div>
         )}
 
-        {/* Seletor de Status Operacional Obrigatório (Teclas 1 / 2 / 3) */}
+        {/* Seletor de Status Operacional Obrigatório (Teclas 1 / 2 / 3 / 4) */}
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -448,8 +459,9 @@ export default function OperadorPage() {
               </h1>
               <p className="mt-0.5 text-sm font-medium text-slate-500">
                 Pressione <strong className="text-slate-800">1</strong> (ONLINE),{" "}
-                <strong className="text-slate-800">2</strong> (BANHEIRO) ou{" "}
-                <strong className="text-slate-800">3</strong> (OFFLINE).
+                <strong className="text-slate-800">2</strong> (BANHEIRO),{" "}
+                <strong className="text-slate-800">3</strong> (ALMOÇO) ou{" "}
+                <strong className="text-slate-800">4</strong> (OFFLINE).
               </p>
             </div>
             <span
@@ -458,30 +470,32 @@ export default function OperadorPage() {
                   ? "bg-[#ECFDF5] text-emerald-800 ring-2 ring-[#10B981]"
                   : meuStatus === "BANHEIRO"
                     ? "bg-[#FFFBEB] text-amber-900 ring-2 ring-[#F59E0B]"
-                    : "bg-[#FEF2F2] text-red-800 ring-2 ring-[#EF4444]"
+                    : meuStatus === "ALMOCO"
+                      ? "bg-orange-50 text-orange-900 ring-2 ring-orange-500"
+                      : "bg-[#FEF2F2] text-red-800 ring-2 ring-[#EF4444]"
               }`}
             >
-              ATUAL: {meuStatus}
+              ATUAL: {formatarStatusLabel(meuStatus)}
             </span>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {/* Botão ONLINE [1] */}
             <button
               type="button"
               disabled={alterandoStatus !== null || meuStatus === "ONLINE"}
               onClick={() => void handleAlterarStatus("ONLINE")}
               aria-pressed={meuStatus === "ONLINE"}
-              className={`flex min-h-16 items-center justify-center gap-2.5 rounded-2xl border-2 px-4 text-lg font-black tracking-wide transition-all ${
+              className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-black tracking-wide transition-all sm:text-lg ${
                 meuStatus === "ONLINE"
                   ? "border-[#10B981] bg-[#10B981] text-white shadow-md ring-4 ring-emerald-200"
                   : "border-emerald-200 bg-[#ECFDF5] text-emerald-900 hover:border-[#10B981] hover:bg-emerald-100 active:scale-[0.98]"
               } disabled:cursor-default`}
             >
               {alterandoStatus === "ONLINE" ? (
-                <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               ) : (
-                <Radio className="h-6 w-6" aria-hidden="true" />
+                <Radio className="h-5 w-5 shrink-0" aria-hidden="true" />
               )}
               <span>[1] ONLINE</span>
             </button>
@@ -496,7 +510,7 @@ export default function OperadorPage() {
               }
               onClick={() => void handleAlterarStatus("BANHEIRO")}
               aria-pressed={meuStatus === "BANHEIRO"}
-              className={`flex min-h-16 items-center justify-center gap-2.5 rounded-2xl border-2 px-4 text-lg font-black tracking-wide transition-all ${
+              className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-black tracking-wide transition-all sm:text-lg ${
                 meuStatus === "BANHEIRO"
                   ? "border-[#F59E0B] bg-[#F59E0B] text-white shadow-md ring-4 ring-amber-200"
                   : meuStatus === "OFFLINE"
@@ -505,35 +519,61 @@ export default function OperadorPage() {
               }`}
             >
               {alterandoStatus === "BANHEIRO" ? (
-                <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               ) : (
-                <Coffee className="h-6 w-6" aria-hidden="true" />
+                <Coffee className="h-5 w-5 shrink-0" aria-hidden="true" />
               )}
               <span>[2] BANHEIRO</span>
             </button>
 
-            {/* Botão OFFLINE [3] */}
+            {/* Botão ALMOÇO [3] */}
+            <button
+              type="button"
+              disabled={
+                alterandoStatus !== null ||
+                meuStatus === "ALMOCO" ||
+                meuStatus === "OFFLINE"
+              }
+              onClick={() => void handleAlterarStatus("ALMOCO")}
+              aria-pressed={meuStatus === "ALMOCO"}
+              className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-black tracking-wide transition-all sm:text-lg ${
+                meuStatus === "ALMOCO"
+                  ? "border-orange-500 bg-orange-500 text-white shadow-md ring-4 ring-orange-200"
+                  : meuStatus === "OFFLINE"
+                    ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                    : "border-orange-200 bg-orange-50 text-orange-900 hover:border-orange-500 hover:bg-orange-100 active:scale-[0.98]"
+              }`}
+            >
+              {alterandoStatus === "ALMOCO" ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <UtensilsCrossed className="h-5 w-5 shrink-0" aria-hidden="true" />
+              )}
+              <span>[3] ALMOÇO</span>
+            </button>
+
+            {/* Botão OFFLINE [4] */}
             <button
               type="button"
               disabled={alterandoStatus !== null || meuStatus === "OFFLINE"}
               onClick={() => void handleAlterarStatus("OFFLINE")}
               aria-pressed={meuStatus === "OFFLINE"}
-              className={`flex min-h-16 items-center justify-center gap-2.5 rounded-2xl border-2 px-4 text-lg font-black tracking-wide transition-all ${
+              className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-black tracking-wide transition-all sm:text-lg ${
                 meuStatus === "OFFLINE"
                   ? "border-[#EF4444] bg-[#EF4444] text-white shadow-md ring-4 ring-red-200"
                   : "border-red-200 bg-[#FEF2F2] text-red-800 hover:border-[#EF4444] hover:bg-red-100 active:scale-[0.98]"
               } disabled:cursor-default`}
             >
               {alterandoStatus === "OFFLINE" ? (
-                <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               ) : (
-                <PowerOff className="h-6 w-6" aria-hidden="true" />
+                <PowerOff className="h-5 w-5 shrink-0" aria-hidden="true" />
               )}
-              <span>[3] OFFLINE</span>
+              <span>[4] OFFLINE</span>
             </button>
           </div>
 
-          {/* Aviso Contextual de Pausa / Offline */}
+          {/* Aviso Contextual de Pausa / Almoço / Offline */}
           {meuStatus === "BANHEIRO" && (
             <div
               role="alert"
@@ -544,7 +584,22 @@ export default function OperadorPage() {
                 aria-hidden="true"
               />
               <span>
-                Você está em pausa. Novos pedidos estão bloqueados para o mezanino.
+                Você está em pausa (BANHEIRO). Novos pedidos estão bloqueados para o mezanino.
+              </span>
+            </div>
+          )}
+
+          {meuStatus === "ALMOCO" && (
+            <div
+              role="alert"
+              className="mt-4 flex items-center gap-3 rounded-2xl border-2 border-orange-500 bg-orange-50 p-4 text-sm font-extrabold text-orange-950"
+            >
+              <UtensilsCrossed
+                className="h-6 w-6 shrink-0 text-orange-600"
+                aria-hidden="true"
+              />
+              <span>
+                Você está em pausa de ALMOÇO. Novos pedidos estão bloqueados para o mezanino.
               </span>
             </div>
           )}
@@ -670,7 +725,7 @@ export default function OperadorPage() {
 
       {/* Barra Fixa de Atalhos do Coletor RF */}
       <footer className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-300 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-100">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3.5 gap-y-1">
           <span className="inline-flex items-center gap-1 text-[#38BDF8]">
             <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
             COLETOR:
@@ -685,19 +740,19 @@ export default function OperadorPage() {
           </span>
           <span>
             <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">3</kbd>{" "}
+            ALMOÇO
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">4</kbd>{" "}
             OFFLINE
           </span>
           <span>
             <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">↑↓</kbd>{" "}
-            Selecionar Fila
+            Fila
           </span>
           <span>
             <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">ENTER</kbd>{" "}
-            Assumir / Concluir
-          </span>
-          <span>
-            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">M</kbd>{" "}
-            Som
+            Assumir/Concluir
           </span>
         </div>
       </footer>
