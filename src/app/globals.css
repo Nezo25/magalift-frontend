@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --magalu-blue: #0086ff;
+  --magalu-blue-hover: #0070d6;
+  --bg-warehouse: #f4f6f9;
+  --surface-card: #ffffff;
+  --status-online: #10b981;
+  --status-online-bg: #ecfdf5;
+  --status-banheiro: #f59e0b;
+  --status-banheiro-bg: #fffbeb;
+  --status-offline: #ef4444;
+  --status-offline-bg: #fef2f2;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-warehouse);
+    color: #0f172a;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
