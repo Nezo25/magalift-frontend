@@ -4,6 +4,7 @@ import {
   Boxes,
   CheckCircle2,
   Clock,
+  CornerDownLeft,
   Forklift,
   Loader2,
   MessageSquareText,
@@ -22,8 +23,10 @@ interface SolicitacaoCardProps {
   mode: "movimentador" | "operador";
   currentMatricula: string;
   agoraMs: number;
+  selecionado?: boolean;
   operadorPodeAssumir?: boolean;
   acaoEmAndamento?: boolean;
+  onSelect?: () => void;
   onAssumir?: (id: number) => void;
   onConcluir?: (id: number) => void;
   onCancelar?: (id: number) => void;
@@ -60,8 +63,10 @@ export function SolicitacaoCard({
   mode,
   currentMatricula,
   agoraMs,
+  selecionado = false,
   operadorPodeAssumir = true,
   acaoEmAndamento = false,
+  onSelect,
   onAssumir,
   onConcluir,
   onCancelar,
@@ -90,8 +95,24 @@ export function SolicitacaoCard({
 
   return (
     <article
-      className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5 ${style.borderClass}`}
+      data-solicitacao-id={solicitacao.id}
+      onClick={onSelect}
+      className={`rounded-2xl border bg-white p-4 shadow-sm transition-all sm:p-5 ${style.borderClass} ${
+        selecionado
+          ? "border-slate-900 ring-4 ring-[#0086FF]/40 shadow-md"
+          : "border-slate-200 hover:shadow-md"
+      }`}
     >
+      {selecionado && (
+        <div className="mb-3 flex items-center justify-between rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-white">
+          <span>Selecionado no Coletor</span>
+          <span className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 font-mono">
+            <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            ENTER
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         {/* Badge Gigante do Andar */}
         <div className="flex items-center gap-3">
@@ -181,14 +202,17 @@ export function SolicitacaoCard({
         )}
       </div>
 
-      {/* Ações Contextuais Grandes (min-h-14 para toque com luvas) */}
+      {/* Ações Contextuais Grandes (teclado ENTER ou toque) */}
       {(podeAssumir || podeConcluir || podeCancelar) && (
         <div className="mt-4">
           {podeAssumir && (
             <button
               type="button"
               disabled={acaoEmAndamento || !operadorPodeAssumir}
-              onClick={() => onAssumir?.(solicitacao.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAssumir?.(solicitacao.id);
+              }}
               className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#0086FF] px-5 text-base font-extrabold text-white shadow-sm transition-colors hover:bg-[#0070D6] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
             >
               {acaoEmAndamento ? (
@@ -197,8 +221,10 @@ export function SolicitacaoCard({
                 <Forklift className="h-5 w-5" aria-hidden="true" />
               )}
               {operadorPodeAssumir
-                ? "Assumir Pedido"
-                : "Fique ONLINE para assumir"}
+                ? selecionado
+                  ? "Assumir Pedido [ENTER]"
+                  : "Assumir Pedido"
+                : "Fique ONLINE [1] para assumir"}
             </button>
           )}
 
@@ -206,7 +232,10 @@ export function SolicitacaoCard({
             <button
               type="button"
               disabled={acaoEmAndamento}
-              onClick={() => onConcluir?.(solicitacao.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onConcluir?.(solicitacao.id);
+              }}
               className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#10B981] px-5 text-base font-extrabold text-white shadow-sm transition-colors hover:bg-emerald-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {acaoEmAndamento ? (
@@ -214,7 +243,7 @@ export function SolicitacaoCard({
               ) : (
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
               )}
-              Concluir Entrega
+              {selecionado ? "Concluir Entrega [ENTER]" : "Concluir Entrega"}
             </button>
           )}
 
@@ -222,7 +251,10 @@ export function SolicitacaoCard({
             <button
               type="button"
               disabled={acaoEmAndamento}
-              onClick={() => onCancelar?.(solicitacao.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancelar?.(solicitacao.id);
+              }}
               className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-red-200 bg-[#FEF2F2] px-5 text-base font-extrabold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {acaoEmAndamento ? (
@@ -230,7 +262,7 @@ export function SolicitacaoCard({
               ) : (
                 <XCircle className="h-5 w-5" aria-hidden="true" />
               )}
-              Cancelar Pedido
+              Cancelar Pedido [C]
             </button>
           )}
         </div>

@@ -20,4 +20,12 @@
     color: #0f172a;
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Destaque de foco de alto contraste para coletores RF com teclado físico e setinhas */
+  button:focus-visible,
+  input:focus-visible,
+  a:focus-visible {
+    outline: 3px solid #0f172a;
+    outline-offset: 2px;
+  }
 }

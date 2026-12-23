@@ -6,6 +6,7 @@ import {
   BellRing,
   CheckCircle2,
   Coffee,
+  Keyboard,
   Loader2,
   PowerOff,
   Radio,
@@ -33,6 +34,14 @@ function ordenarFifo(lista: SolicitacaoResponse[]): SolicitacaoResponse[] {
   });
 }
 
+function isCampoDigitavel(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+}
+
 export default function OperadorPage() {
   const { logout } = useAuth();
   const { session, isChecking } = useRequireAuth("OPERADOR_EMPILHADEIRA");
@@ -42,6 +51,7 @@ export default function OperadorPage() {
     null
   );
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoResponse[]>([]);
+  const [indiceSelecionado, setIndiceSelecionado] = useState(0);
   const [carregandoDados, setCarregandoDados] = useState(true);
   const [processandoSolicitacaoId, setProcessandoSolicitacaoId] = useState<
     number | null
@@ -70,6 +80,27 @@ export default function OperadorPage() {
     const timer = window.setTimeout(() => setNovoPedidoDestaque(null), 7000);
     return () => window.clearTimeout(timer);
   }, [novoPedidoDestaque]);
+
+  // Mantém o índice selecionado sempre dentro do tamanho atual da fila
+  useEffect(() => {
+    if (solicitacoes.length === 0) {
+      setIndiceSelecionado(0);
+      return;
+    }
+    if (indiceSelecionado >= solicitacoes.length) {
+      setIndiceSelecionado(solicitacoes.length - 1);
+    }
+  }, [solicitacoes.length, indiceSelecionado]);
+
+  // Rola suavemente até o card selecionado ao navegar pelas setinhas no coletor
+  useEffect(() => {
+    const item = solicitacoes[indiceSelecionado];
+    if (!item) return;
+    const el = document.querySelector<HTMLElement>(
+      `[data-solicitacao-id="${item.id}"]`
+    );
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [indiceSelecionado, solicitacoes]);
 
   const carregarDados = useCallback(async () => {
     if (!session) return;
@@ -149,87 +180,198 @@ export default function OperadorPage() {
     },
   });
 
-  async function handleAlterarStatus(novoStatus: StatusOperador) {
-    if (novoStatus === meuStatus || alterandoStatus !== null) {
-      return;
-    }
-
-    setAlertaErro(null);
-    setFeedbackSucesso(null);
-    setAlterandoStatus(novoStatus);
-
-    try {
-      const atualizado = await magaliftApi.alterarMeuStatus({
-        status: novoStatus,
-      });
-      setMeuStatus(atualizado.statusAtual);
-      setFeedbackSucesso(`Seu status operacional foi alterado para ${atualizado.statusAtual}.`);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setAlertaErro(err.message);
-        if (err.isConflict) {
-          void carregarDados();
-        }
-      } else {
-        setAlertaErro("Não foi possível atualizar seu status.");
+  const handleAlterarStatus = useCallback(
+    async (novoStatus: StatusOperador) => {
+      if (novoStatus === meuStatus || alterandoStatus !== null) {
+        return;
       }
-    } finally {
-      setAlterandoStatus(null);
-    }
-  }
-
-  async function handleAssumir(id: number) {
-    setAlertaErro(null);
-    setFeedbackSucesso(null);
-    setProcessandoSolicitacaoId(id);
-
-    try {
-      const atualizada = await magaliftApi.assumirSolicitacao(id);
-      setSolicitacoes((prev) =>
-        ordenarFifo([...prev.filter((s) => s.id !== atualizada.id), atualizada])
-      );
-      setNovoPedidoDestaque((atual) => (atual?.id === id ? null : atual));
-      setFeedbackSucesso(
-        `Você assumiu o pedido #${id} (${formatarAndar(atualizada.andar)}).`
-      );
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setAlertaErro(err.message);
-        if (err.isConflict) {
-          void carregarDados();
-        }
-      } else {
-        setAlertaErro("Erro ao assumir solicitação.");
+      if (meuStatus === "OFFLINE" && novoStatus === "BANHEIRO") {
+        setAlertaErro(
+          "Fique ONLINE [1] antes de entrar em pausa (BANHEIRO)."
+        );
+        return;
       }
-    } finally {
-      setProcessandoSolicitacaoId(null);
-    }
-  }
 
-  async function handleConcluir(id: number) {
-    setAlertaErro(null);
-    setFeedbackSucesso(null);
-    setProcessandoSolicitacaoId(id);
+      setAlertaErro(null);
+      setFeedbackSucesso(null);
+      setAlterandoStatus(novoStatus);
 
-    try {
-      const concluida = await magaliftApi.concluirSolicitacao(id);
-      setSolicitacoes((prev) => prev.filter((s) => s.id !== concluida.id));
-      setFeedbackSucesso(
-        `Entrega #${id} (${formatarAndar(concluida.andar)}) concluída com sucesso!`
-      );
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setAlertaErro(err.message);
-        if (err.isConflict) {
-          void carregarDados();
+      try {
+        const atualizado = await magaliftApi.alterarMeuStatus({
+          status: novoStatus,
+        });
+        setMeuStatus(atualizado.statusAtual);
+        setFeedbackSucesso(
+          `Seu status operacional foi alterado para ${atualizado.statusAtual}.`
+        );
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setAlertaErro(err.message);
+          if (err.isConflict) {
+            void carregarDados();
+          }
+        } else {
+          setAlertaErro("Não foi possível atualizar seu status.");
         }
-      } else {
-        setAlertaErro("Erro ao concluir entrega.");
+      } finally {
+        setAlterandoStatus(null);
       }
-    } finally {
-      setProcessandoSolicitacaoId(null);
+    },
+    [meuStatus, alterandoStatus, carregarDados]
+  );
+
+  const handleAssumir = useCallback(
+    async (id: number) => {
+      if (processandoSolicitacaoId !== null) return;
+      if (meuStatus !== "ONLINE") {
+        setAlertaErro("Pressione [1] para ficar ONLINE antes de assumir pedidos.");
+        return;
+      }
+
+      setAlertaErro(null);
+      setFeedbackSucesso(null);
+      setProcessandoSolicitacaoId(id);
+
+      try {
+        const atualizada = await magaliftApi.assumirSolicitacao(id);
+        setSolicitacoes((prev) =>
+          ordenarFifo([
+            ...prev.filter((s) => s.id !== atualizada.id),
+            atualizada,
+          ])
+        );
+        setNovoPedidoDestaque((atual) => (atual?.id === id ? null : atual));
+        setFeedbackSucesso(
+          `Você assumiu o pedido #${id} (${formatarAndar(atualizada.andar)}).`
+        );
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setAlertaErro(err.message);
+          if (err.isConflict) {
+            void carregarDados();
+          }
+        } else {
+          setAlertaErro("Erro ao assumir solicitação.");
+        }
+      } finally {
+        setProcessandoSolicitacaoId(null);
+      }
+    },
+    [processandoSolicitacaoId, meuStatus, carregarDados]
+  );
+
+  const handleConcluir = useCallback(
+    async (id: number) => {
+      if (processandoSolicitacaoId !== null) return;
+      setAlertaErro(null);
+      setFeedbackSucesso(null);
+      setProcessandoSolicitacaoId(id);
+
+      try {
+        const concluida = await magaliftApi.concluirSolicitacao(id);
+        setSolicitacoes((prev) => prev.filter((s) => s.id !== concluida.id));
+        setFeedbackSucesso(
+          `Entrega #${id} (${formatarAndar(concluida.andar)}) concluída com sucesso!`
+        );
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setAlertaErro(err.message);
+          if (err.isConflict) {
+            void carregarDados();
+          }
+        } else {
+          setAlertaErro("Erro ao concluir entrega.");
+        }
+      } finally {
+        setProcessandoSolicitacaoId(null);
+      }
+    },
+    [processandoSolicitacaoId, carregarDados]
+  );
+
+  // Atalhos de teclado e setinhas para operação 100% sem touchscreen no coletor RF
+  useEffect(() => {
+    if (!session) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+      }
+      if (isCampoDigitavel(event.target)) {
+        return;
+      }
+
+      if (event.key === "1" || event.key === "F1") {
+        event.preventDefault();
+        void handleAlterarStatus("ONLINE");
+        return;
+      }
+      if (event.key === "2" || event.key === "F2") {
+        event.preventDefault();
+        void handleAlterarStatus("BANHEIRO");
+        return;
+      }
+      if (event.key === "3" || event.key === "F3") {
+        event.preventDefault();
+        void handleAlterarStatus("OFFLINE");
+        return;
+      }
+
+      if (event.key === "ArrowDown" && solicitacoes.length > 0) {
+        event.preventDefault();
+        setIndiceSelecionado((prev) => (prev + 1) % solicitacoes.length);
+        return;
+      }
+      if (event.key === "ArrowUp" && solicitacoes.length > 0) {
+        event.preventDefault();
+        setIndiceSelecionado(
+          (prev) => (prev - 1 + solicitacoes.length) % solicitacoes.length
+        );
+        return;
+      }
+
+      if (event.key === "Enter" || event.key === " ") {
+        if (event.target instanceof HTMLButtonElement) {
+          return;
+        }
+        const selecionada = solicitacoes[indiceSelecionado];
+        if (!selecionada) return;
+
+        event.preventDefault();
+        if (selecionada.status === "PENDENTE") {
+          void handleAssumir(selecionada.id);
+        } else if (
+          selecionada.status === "EM_ATENDIMENTO" &&
+          selecionada.operadorMatricula === session?.matricula
+        ) {
+          void handleConcluir(selecionada.id);
+        }
+        return;
+      }
+
+      const keyLower = event.key.toLowerCase();
+      if (keyLower === "m") {
+        event.preventDefault();
+        setSomAtivo((prev) => !prev);
+        return;
+      }
+      if (keyLower === "r") {
+        event.preventDefault();
+        void carregarDados();
+      }
     }
-  }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    session,
+    solicitacoes,
+    indiceSelecionado,
+    handleAlterarStatus,
+    handleAssumir,
+    handleConcluir,
+    carregarDados,
+  ]);
 
   const totalPendentes = useMemo(
     () => solicitacoes.filter((s) => s.status === "PENDENTE").length,
@@ -244,13 +386,16 @@ export default function OperadorPage() {
   if (isChecking || !session) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F4F6F9]">
-        <Loader2 className="h-9 w-9 animate-spin text-[#0086FF]" aria-hidden="true" />
+        <Loader2
+          className="h-9 w-9 animate-spin text-[#0086FF]"
+          aria-hidden="true"
+        />
       </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] pb-12">
+    <div className="min-h-screen bg-[#F4F6F9] pb-20">
       <HeaderOperacional
         nome={session.nome}
         matricula={session.matricula}
@@ -269,7 +414,10 @@ export default function OperadorPage() {
             className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#0086FF] bg-[#0086FF] p-4 text-white shadow-md"
           >
             <div className="flex items-center gap-3">
-              <BellRing className="h-7 w-7 shrink-0 animate-bounce" aria-hidden="true" />
+              <BellRing
+                className="h-7 w-7 shrink-0 animate-bounce"
+                aria-hidden="true"
+              />
               <div>
                 <p className="text-base font-black uppercase tracking-wide">
                   Novo Pedido Recebido — {formatarAndar(novoPedidoDestaque.andar)}
@@ -291,7 +439,7 @@ export default function OperadorPage() {
           </div>
         )}
 
-        {/* Seletor de Status Operacional Obrigatório */}
+        {/* Seletor de Status Operacional Obrigatório (Teclas 1 / 2 / 3) */}
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -299,7 +447,9 @@ export default function OperadorPage() {
                 Status da Empilhadeira
               </h1>
               <p className="mt-0.5 text-sm font-medium text-slate-500">
-                Mantenha seu estado atualizado para liberar ou pausar pedidos do mezanino.
+                Pressione <strong className="text-slate-800">1</strong> (ONLINE),{" "}
+                <strong className="text-slate-800">2</strong> (BANHEIRO) ou{" "}
+                <strong className="text-slate-800">3</strong> (OFFLINE).
               </p>
             </div>
             <span
@@ -316,11 +466,11 @@ export default function OperadorPage() {
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {/* Botão ONLINE */}
+            {/* Botão ONLINE [1] */}
             <button
               type="button"
               disabled={alterandoStatus !== null || meuStatus === "ONLINE"}
-              onClick={() => handleAlterarStatus("ONLINE")}
+              onClick={() => void handleAlterarStatus("ONLINE")}
               aria-pressed={meuStatus === "ONLINE"}
               className={`flex min-h-16 items-center justify-center gap-2.5 rounded-2xl border-2 px-4 text-lg font-black tracking-wide transition-all ${
                 meuStatus === "ONLINE"
@@ -333,10 +483,10 @@ export default function OperadorPage() {
               ) : (
                 <Radio className="h-6 w-6" aria-hidden="true" />
               )}
-              ONLINE
+              <span>[1] ONLINE</span>
             </button>
 
-            {/* Botão BANHEIRO */}
+            {/* Botão BANHEIRO [2] */}
             <button
               type="button"
               disabled={
@@ -344,7 +494,7 @@ export default function OperadorPage() {
                 meuStatus === "BANHEIRO" ||
                 meuStatus === "OFFLINE"
               }
-              onClick={() => handleAlterarStatus("BANHEIRO")}
+              onClick={() => void handleAlterarStatus("BANHEIRO")}
               aria-pressed={meuStatus === "BANHEIRO"}
               className={`flex min-h-16 items-center justify-center gap-2.5 rounded-2xl border-2 px-4 text-lg font-black tracking-wide transition-all ${
                 meuStatus === "BANHEIRO"
@@ -359,14 +509,14 @@ export default function OperadorPage() {
               ) : (
                 <Coffee className="h-6 w-6" aria-hidden="true" />
               )}
-              BANHEIRO
+              <span>[2] BANHEIRO</span>
             </button>
 
-            {/* Botão OFFLINE */}
+            {/* Botão OFFLINE [3] */}
             <button
               type="button"
               disabled={alterandoStatus !== null || meuStatus === "OFFLINE"}
-              onClick={() => handleAlterarStatus("OFFLINE")}
+              onClick={() => void handleAlterarStatus("OFFLINE")}
               aria-pressed={meuStatus === "OFFLINE"}
               className={`flex min-h-16 items-center justify-center gap-2.5 rounded-2xl border-2 px-4 text-lg font-black tracking-wide transition-all ${
                 meuStatus === "OFFLINE"
@@ -379,7 +529,7 @@ export default function OperadorPage() {
               ) : (
                 <PowerOff className="h-6 w-6" aria-hidden="true" />
               )}
-              OFFLINE
+              <span>[3] OFFLINE</span>
             </button>
           </div>
 
@@ -389,7 +539,10 @@ export default function OperadorPage() {
               role="alert"
               className="mt-4 flex items-center gap-3 rounded-2xl border-2 border-[#F59E0B] bg-[#FFFBEB] p-4 text-sm font-extrabold text-amber-950"
             >
-              <AlertTriangle className="h-6 w-6 shrink-0 text-[#F59E0B]" aria-hidden="true" />
+              <AlertTriangle
+                className="h-6 w-6 shrink-0 text-[#F59E0B]"
+                aria-hidden="true"
+              />
               <span>
                 Você está em pausa. Novos pedidos estão bloqueados para o mezanino.
               </span>
@@ -401,9 +554,12 @@ export default function OperadorPage() {
               role="status"
               className="mt-4 flex items-center gap-3 rounded-2xl border-2 border-red-200 bg-[#FEF2F2] p-4 text-sm font-extrabold text-red-900"
             >
-              <PowerOff className="h-6 w-6 shrink-0 text-[#EF4444]" aria-hidden="true" />
+              <PowerOff
+                className="h-6 w-6 shrink-0 text-[#EF4444]"
+                aria-hidden="true"
+              />
               <span>
-                Você está OFFLINE. Toque em <strong>ONLINE</strong> ao iniciar o turno para liberar os pedidos do mezanino.
+                Você está OFFLINE. Pressione <strong>[1] ONLINE</strong> ao iniciar o turno para liberar os pedidos do mezanino.
               </span>
             </div>
           )}
@@ -416,7 +572,10 @@ export default function OperadorPage() {
             className="flex items-start justify-between gap-3 rounded-2xl border-2 border-red-200 bg-[#FEF2F2] p-4 text-sm font-bold text-red-900 shadow-sm"
           >
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#EF4444]" aria-hidden="true" />
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-[#EF4444]"
+                aria-hidden="true"
+              />
               <span>{alertaErro}</span>
             </div>
             <button
@@ -435,12 +594,15 @@ export default function OperadorPage() {
             role="status"
             className="flex items-center gap-3 rounded-2xl border border-emerald-300 bg-[#ECFDF5] p-4 text-sm font-extrabold text-emerald-900 shadow-sm"
           >
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#10B981]" aria-hidden="true" />
+            <CheckCircle2
+              className="h-5 w-5 shrink-0 text-[#10B981]"
+              aria-hidden="true"
+            />
             <span>{feedbackSucesso}</span>
           </div>
         )}
 
-        {/* Fila de Solicitações em Tempo Real (FIFO) */}
+        {/* Fila de Solicitações em Tempo Real (FIFO + Setas ↑ ↓ e ENTER) */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -461,13 +623,16 @@ export default function OperadorPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Atualizar
+              Atualizar [R]
             </button>
           </div>
 
           {carregandoDados ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-              <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#0086FF]" aria-hidden="true" />
+              <Loader2
+                className="mx-auto h-7 w-7 animate-spin text-[#0086FF]"
+                aria-hidden="true"
+              />
               <p className="mt-2 text-sm font-semibold text-slate-500">
                 Sincronizando fila de pedidos...
               </p>
@@ -483,15 +648,17 @@ export default function OperadorPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {solicitacoes.map((solicitacao) => (
+              {solicitacoes.map((solicitacao, index) => (
                 <SolicitacaoCard
                   key={solicitacao.id}
                   solicitacao={solicitacao}
                   mode="operador"
                   currentMatricula={session.matricula}
                   agoraMs={agoraMs}
+                  selecionado={index === indiceSelecionado}
                   operadorPodeAssumir={meuStatus === "ONLINE"}
                   acaoEmAndamento={processandoSolicitacaoId === solicitacao.id}
+                  onSelect={() => setIndiceSelecionado(index)}
                   onAssumir={handleAssumir}
                   onConcluir={handleConcluir}
                 />
@@ -500,6 +667,40 @@ export default function OperadorPage() {
           )}
         </section>
       </main>
+
+      {/* Barra Fixa de Atalhos do Coletor RF */}
+      <footer className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-300 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-100">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <span className="inline-flex items-center gap-1 text-[#38BDF8]">
+            <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+            COLETOR:
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">1</kbd>{" "}
+            ONLINE
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">2</kbd>{" "}
+            BANHEIRO
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">3</kbd>{" "}
+            OFFLINE
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">↑↓</kbd>{" "}
+            Selecionar Fila
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">ENTER</kbd>{" "}
+            Assumir / Concluir
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono">M</kbd>{" "}
+            Som
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
